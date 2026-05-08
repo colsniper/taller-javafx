@@ -1,0 +1,65 @@
+@startuml FastBite_AgregarPedido
+
+title Diagrama de Secuencia — Agregar Pedido\nFastBite Order Manager
+
+skinparam sequenceArrowThickness 2
+skinparam roundcorner 8
+skinparam sequenceParticipant underline
+
+actor       Usuario           as U
+participant ":PedidoView"     as V
+participant ":PedidoController" as C
+participant ":GestorPedidos"  as G
+participant ":Pedido"         as P  <<create>>
+
+== Flujo principal: Agregar Pedido ==
+
+U  ->  V : click [Agregar Pedido]
+activate V
+
+V  ->  V : manejarAgregarPedido()\n  lee txtCliente, cmbProducto, txtCantidad, txtMesa
+V  ->  C : agregarPedido(cliente, producto, cantidadStr, mesaStr)
+activate C
+
+C  ->  C : valida cliente != null && !isEmpty()
+C  ->  C : valida producto != null
+C  ->  C : parseInt(cantidadStr) → cantidad > 0
+C  ->  C : parseInt(mesaStr) → mesa ∈ [1,10]
+
+C  ->  G : agregarPedido(cliente, producto, cantidad, mesa)
+activate G
+
+G  ->  G : precio = catalogo.getOrDefault(producto, 0.0)
+G  ->  P  ** : <<create>>\nnew Pedido(cliente, producto, cantidad, precio, mesa)
+note right of P : GRASP Creator:\nGestorPedidos crea Pedido\nporque lo contiene y tiene\nlos datos de inicialización.
+G  ->  G : pedidos.add(nuevoPedido)
+note right of G : ObservableList notifica\nautomáticamente a sus listeners.
+
+G  -->  C : (void)
+deactivate G
+
+C  -->  V : true
+deactivate C
+
+V  ->  V : lblMensaje.setText("")\n  limpiar campos de entrada
+note right of V : [Ejercicio 3] El ListView ya\nse actualizó automáticamente\npor el binding con ObservableList.\nNo se llama actualizarVista().
+
+V  ->  V : actualizarTotal()\n  controller.getTotal() → lblTotal.setText(...)
+
+V  -->  U : UI actualizada
+deactivate V
+
+== Flujo alternativo: datos inválidos ==
+
+U  ->  V : click [Agregar Pedido] (campos vacíos o mesa fuera de rango)
+activate V
+V  ->  C : agregarPedido(...)
+activate C
+C  ->  C : validación falla
+C  -->  V : false
+deactivate C
+V  ->  V : lblMensaje.setText("⚠ Verifique los campos...")
+V  -->  U : muestra mensaje de error
+deactivate V
+
+@enduml
